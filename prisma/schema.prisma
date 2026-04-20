@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(255)
+  email     String   @unique @db.VarChar(255)
+  password  String   @db.VarChar(255)
+  role      String   @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  assignedInterns Intern[]
+  tasksCreated    Task[]            @relation("CreatedTasks")
+  leavesApproved  LeaveRequest[]    @relation("ApprovedLeaves")
+  sentNotifications     Notification[] @relation("SentAdminNotifications")
+  receivedNotifications Notification[] @relation("ReceivedAdminNotifications")
+  auths                 AdminAuth[]    @relation("AdminToAuth")
+  supportRequests       SupportRequest[]
+
+  @@map("admin")
+}
+
+model Intern {
+  id              Int      @id @default(autoincrement())
+  internCode      String   @unique @map("intern_code") @db.VarChar(20)
+  name            String   @db.VarChar(255)
+  email           String   @unique @db.VarChar(255)
+  password        String   @db.VarChar(255)
+  phone           String?  @db.VarChar(20)
+  domain          String?  @db.VarChar(100)
+  joiningDate     DateTime? @map("joining_date") @db.Date
+  completionDate  DateTime? @map("completion_date") @db.Date
+  status          String   @default("active") @db.VarChar(20)
+  gender          String?  @db.VarChar(10)
+  createdAt       DateTime @default(now()) @map("created_at")
+  assignedAdminId Int?     @map("assigned_admin_id")
+  profileImage    String?   @map("profile_image") @db.LongText
+
+  admin           Admin?   @relation(fields: [assignedAdminId], references: [id])
+  attendances     Attendance[]
+  tasks           Task[]         @relation("AssignedInternTasks")
+  accomplishments DailyAccomplishment[]
+  leaves          LeaveRequest[]
+  sentNotifications     Notification[] @relation("SentInternNotifications")
+  receivedNotifications Notification[] @relation("ReceivedInternNotifications")
+  auths           InternAuth[]   @relation("InternToAuth")
+  supportRequests SupportRequest[]
+
+  @@map("intern")
+}
+
+model Attendance {
+  id        Int      @id @default(autoincrement())
+  internId  Int      @map("intern_id")
+  date      DateTime @db.Date
+  checkIn   DateTime? @map("check_in") @db.Time
+  checkOut  DateTime? @map("check_out") @db.Time
+  status    String    @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  intern    Intern   @relation(fields: [internId], references: [id])
+
+  @@map("attendance")
+}
+
+model Task {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(255)
+  description String?  @db.Text
+  reworkFeedback String? @db.Text @map("rework_feedback")
+  assignedTo  Int      @map("assigned_to")
+  assignedBy  Int      @map("assigned_by")
+  status      String   @db.VarChar(20)
+  deadline    DateTime? @db.Date
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  intern         Intern   @relation("AssignedInternTasks", fields: [assignedTo], references: [id])
+  admin          Admin    @relation("CreatedTasks", fields: [assignedBy], references: [id])
+
+  @@map("task")
+}
+
+model DailyAccomplishment {
+  id          Int      @id @default(autoincrement())
+  internId    Int      @map("intern_id")
+  description String   @db.Text
+  date        DateTime @db.Date
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  intern Intern @relation(fields: [internId], references: [id])
+
+  @@map("dailyAccomplishment")
+}
+
+model LeaveRequest {
+  id          Int      @id @default(autoincrement())
+  internId    Int      @map("intern_id")
+  startDate   DateTime @map("start_date") @db.Date
+  endDate     DateTime @map("end_date") @db.Date
+  reason      String   @db.Text
+  status      String   @db.VarChar(20)
+  approvedBy  Int?     @map("approved_by")
+  isReadAdmin Boolean  @default(false) @map("is_read_admin")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  intern Intern @relation(fields: [internId], references: [id])
+  admin  Admin? @relation("ApprovedLeaves", fields: [approvedBy], references: [id])
+
+  @@map("leave_requests")
+}
+
+model Notification {
+  id               Int      @id @default(autoincrement())
+  title            String   @db.VarChar(255)
+  message          String   @db.Text
+  senderAdminId    Int?     @map("sender_admin_id")
+  senderInternId   Int?     @map("sender_intern_id")
+  receiverAdminId  Int?     @map("receiver_admin_id")
+  receiverInternId Int?     @map("receiver_intern_id")
+  type             String   @db.VarChar(50)
+  isRead           Boolean  @default(false) @map("is_read")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  senderAdmin    Admin?  @relation("SentAdminNotifications", fields: [senderAdminId], references: [id])
+  senderIntern   Intern? @relation("SentInternNotifications", fields: [senderInternId], references: [id])
+  receiverAdmin  Admin?  @relation("ReceivedAdminNotifications", fields: [receiverAdminId], references: [id])
+  receiverIntern Intern? @relation("ReceivedInternNotifications", fields: [receiverInternId], references: [id])
+
+  @@map("notifications")
+}
+
+model InternAuth {
+  authId      Int      @id @default(autoincrement()) @map("authId")
+  userId      Int      @map("userId")
+  role        String   @default("intern") @db.VarChar(50)
+  token       String?  @db.Text
+  accountAuth String   @default("inactive") @map("accountAuth") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("createdAt")
+  updatedAt   DateTime @updatedAt @map("updatedAt")
+  
+  intern      Intern   @relation(fields: [userId], references: [id], name: "InternToAuth", onDelete: Cascade)
+
+  @@map("intern_auth")
+}
+
+model AdminAuth {
+  authId      Int      @id @default(autoincrement()) @map("authId")
+  userId      Int      @map("userId")
+  role        String   @default("admin") @db.VarChar(50)
+  token       String?  @db.Text
+  accountAuth String   @default("inactive") @map("accountAuth") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("createdAt")
+  updatedAt   DateTime @updatedAt @map("updatedAt")
+  
+  admin       Admin    @relation(fields: [userId], references: [id], name: "AdminToAuth", onDelete: Cascade)
+
+  @@map("admin_auth")
+}
+
+model SupportRequest {
+  id          Int      @id @default(autoincrement())
+  internId    Int      @map("intern_id")
+  adminId     Int      @map("admin_id")
+  subject     String   @db.VarChar(255)
+  message     String   @db.Text
+  adminResponse String? @db.Text @map("admin_response")
+  status      String   @default("pending") @db.VarChar(20) // pending/resolved/ignored
+  isReadAdmin Boolean  @default(false) @map("is_read_admin")
+  isReadIntern Boolean @default(false) @map("is_read_intern")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  intern      Intern   @relation(fields: [internId], references: [id])
+  admin       Admin    @relation(fields: [adminId], references: [id])
+
+  @@map("support_requests")
+}
+
+model Holiday {
+  id        Int      @id @default(autoincrement())
+  date      DateTime @unique @db.Date
+  reason    String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("holiday")
+}
